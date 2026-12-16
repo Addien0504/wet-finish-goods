@@ -1,285 +1,178 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#12233f">
-<title>Warehouse Barcode Scanner - WFG</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<style>
-:root{--navy:#12233f;--blue:#2563eb;--bg:#f3f6fb;--ink:#172033;--muted:#697586;--line:#e4eaf2;--green:#12805c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
-header{background:var(--navy);color:#fff;padding:22px max(20px,calc((100% - 1080px)/2)}
-header .eyebrow{font-size:12px;letter-spacing:1.5px;color:#a9c3ed;text-transform:uppercase}
-header h1{font-size:24px;margin:7px 0 4px}header p{margin:0;color:#c8d4e5;font-size:14px}
-main{max-width:1080px;margin:24px auto;padding:0 18px 40px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 5px 20px #14213b08}
-.card h2{font-size:17px;margin:0 0 6px}.sub{font-size:13px;color:var(--muted);margin:0 0 16px}
-label{display:block;font-size:13px;font-weight:650;margin:12px 0 7px}
-input{width:100%;padding:13px 14px;border:1px solid #cfd8e5;border-radius:9px;font-size:15px;outline:none}
-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2563eb18}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
-button{border:0;border-radius:9px;padding:11px 15px;font-weight:650;cursor:pointer;font-size:13px}
-button:disabled{opacity:.5;cursor:not-allowed}
-.primary{background:var(--blue);color:#fff}.secondary{background:#eaf0f8;color:#24344d}.success{background:#e6f5ef;color:#08734f}.danger{background:#fff0f0;color:#b42318}
-#reader{width:100%;max-width:420px;margin:12px auto 0;overflow:hidden;border-radius:10px}
-.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
-.result{margin-top:15px;border:1px solid var(--line);border-radius:11px;padding:15px;background:#fbfcfe}
-.result .status{font-size:11px;color:var(--green);font-weight:750;text-transform:uppercase;letter-spacing:.6px}
-.result h3{font-size:18px;margin:7px 0}.code{font-family:monospace;color:#40516a;font-size:13px}
-.result p{font-size:13px;color:var(--muted);margin:6px 0 0}
-.history-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
-.empty{text-align:center;color:var(--muted);padding:25px 8px;font-size:13px}
-.full{grid-column:1/-1}.hidden{display:none!important}
-footer{text-align:center;color:#8490a1;font-size:12px;padding:18px}
-.count{display:inline-block;background:#eaf0f8;color:#24344d;padding:5px 9px;border-radius:20px;font-size:12px;margin-top:12px}
-@media(max-width:720px){.grid{grid-template-columns:1fr}header h1{font-size:21px}.full{grid-column:auto}.card{padding:17px}table{font-size:12px}th,td{padding:9px 5px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FG-SCANNER PRO | Finish Goods Warehouse System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://tailwindcss.com"></script>
+  <!-- SheetJS (Pembaca & Export Excel) -->
+  <script src="https://sheetjs.com"></script>
+  <!-- Html5-QRCode (Kamera Scanner) -->
+  <script src="https://unpkg.com" type="text/javascript"></script>
+  <!-- Font Awesome Icons -->
+  <link href="https://cloudflare.com" rel="stylesheet">
+  <style>
+    @import url('https://googleapis.com');
+    body { font-family: 'Inter', sans-serif; }
+  </style>
 </head>
-<body>
-<header>
-  <div class="eyebrow">Warehouse tools • WFG</div>
-  <h1>Barcode Scanner</h1>
-  <p>Pencarian dan pencatatan kode barang</p>
-  <div class="count" id="dbStatus">Menghubungkan database Excel GitHub...</div>
-</header>
-<main>
-<div class="grid">
-  <section class="card">
-    <h2>1. Scan Barcode</h2>
-    <p class="sub">Pemindaian menggunakan kamera HP.</p>
-    <button class="primary" id="startScan">Buka Kamera HP</button>
-    <button class="secondary hidden" id="stopScan">Tutup Kamera</button>
-    <div id="reader"></div>
-    <p class="note">Buka halaman ini melalui browser HP dan izinkan akses kamera. Kamera memerlukan HTTPS. Scanner USB dapat digunakan melalui kolom input di sebelah kanan.</p>
-  </section>
-  <section class="card">
-    <h2>2. Input Kode Barang</h2>
-    <p class="sub">Masukkan kode secara manual atau gunakan scanner USB.</p>
-    <label for="barcodeInput">Kode barang</label>
-    <input id="barcodeInput" type="text" placeholder="Contoh: 441567" autocomplete="off">
-    <p class="note" id="dbMessage">Sedang memuat data produk dari file Excel GitHub.</p>
-    <div class="actions">
-      <button class="primary" id="searchBtn" disabled>Search</button>
-      <button class="secondary" id="clearBtn">Clear</button>
-    </div>
-    <div id="result" class="result hidden" aria-live="polite"></div>
-  </section>
-  <section class="card full">
-    <div class="history-head">
-      <div><h2>3. Riwayat Scan</h2><p class="sub" style="margin:5px 0 0">Hasil yang disimpan pada browser/perangkat ini.</p></div>
-      <div class="actions" style="margin:0">
-        <button class="success" id="saveBtn">Save Hasil</button>
-        <button class="secondary" id="downloadBtn">Download CSV</button>
-        <button class="danger" id="clearHistoryBtn">Hapus Riwayat</button>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Navbar / Header -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-emerald-500 p-2.5 rounded-xl text-slate-900 shadow-inner">
+          <i class="fas fa-boxes-stacked text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-wide">FG-SCANNER <span class="text-emerald-400">PRO</span></h1>
+          <p class="text-[11px] text-slate-400">Finish Goods Warehouse Verification & Counting</p>
+        </div>
+      </div>
+      
+      <!-- Status Database -->
+      <div class="flex items-center gap-2.5">
+        <div id="db-status" class="flex items-center gap-2 text-xs bg-slate-800 px-3.5 py-1.5 rounded-full border border-slate-700">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" id="status-dot"></span>
+          <span id="status-text" class="font-medium">Menghubungkan GitHub...</span>
+        </div>
+        <button onclick="autoLoadFromGitHubDir()" title="Sinkronisasi Ulang Excel" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-full text-xs border border-slate-700 transition">
+          <i class="fas fa-sync-alt"></i>
+        </button>
       </div>
     </div>
-    <div style="overflow-x:auto">
-      <table><thead><tr><th>Waktu</th><th>Kode Barang</th><th>Nama Barang</th><th>Satuan</th><th>Kategori</th><th>Status</th></tr></thead>
-      <tbody id="historyBody"><tr><td colspan="6" class="empty">Belum ada data tersimpan.</td></tr></tbody></table>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- KOLOM KIRI: Kontrol Scanner & Pengaturan (5 Kolom) -->
+    <div class="lg:col-span-5 space-y-5">
+      
+      <!-- Info File Aktif -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+        <div class="overflow-hidden pr-2">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Database Excel Aktif</p>
+          <p id="active-file-name" class="text-sm font-bold text-slate-700 truncate mt-0.5">addien0504/file-excel</p>
+        </div>
+        <span class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md font-semibold whitespace-nowrap">
+          <i class="fas fa-check-circle mr-1"></i>6-Digit Prefix
+        </span>
+      </div>
+
+      <!-- Pengaturan Operasional (Qty & Anti-Duplikat) -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Default Qty / Scan</label>
+          <div class="flex items-center">
+            <button type="button" onclick="adjustDefaultQty(-1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-l-lg font-bold">-</button>
+            <input type="number" id="default-qty" value="1" min="1" class="w-full text-center py-1.5 border-y border-slate-200 text-sm font-bold focus:outline-none">
+            <button type="button" onclick="adjustDefaultQty(1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-r-lg font-bold">+</button>
+          </div>
+        </div>
+        
+        <div class="flex flex-col justify-center">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Validasi Duplikat</label>
+          <label class="inline-flex items-center cursor-pointer mt-1">
+            <input type="checkbox" id="prevent-duplicate" checked class="sr-only peer">
+            <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+            <span class="ml-2.5 text-xs font-semibold text-slate-700">Tolak Ganda</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Kamera & Input Scanner -->
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-slate-700 text-sm"><i class="fas fa-camera mr-2 text-emerald-600"></i>Kamera Barcode</h2>
+          <button id="toggle-cam-btn" onclick="toggleCamera()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shadow-sm transition">
+            <i class="fas fa-play mr-1"></i> Mulai Kamera
+          </button>
+        </div>
+        
+        <div id="reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px] flex flex-col items-center justify-center text-slate-400 text-xs p-4 text-center">
+          <i class="fas fa-qrcode text-3xl mb-2 text-slate-600"></i>
+          <span>Klik "Mulai Kamera" untuk memindai via kamera HP/Laptop</span>
+        </div>
+
+        <!-- Input Hardware Scanner / Manual -->
+        <div class="mt-4 pt-4 border-t border-slate-100">
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">
+            <i class="fas fa-barcode mr-1 text-slate-400"></i> Scan Alat (USB/Bluetooth) atau Ketik Manual:
+          </label>
+          <form onsubmit="handleManualScan(event)" class="flex gap-2">
+            <input type="text" id="manual-input" placeholder="Contoh: 412149047030..." autofocus
+              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono bg-slate-50">
+            <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition">
+              Input
+            </button>
+          </form>
+        </div>
+      </div>
+
     </div>
-    <p class="note">Database produk dibaca langsung dari file Excel yang di-hosting di GitHub Pages setiap kali aplikasi dibuka. Riwayat scan disimpan di browser/perangkat ini (localStorage), belum tersinkron antar-HP.</p>
-  </section>
-</div>
-</main>
-<footer>Warehouse Barcode Scanner • WFG</footer>
-<script>
-const $ = id => document.getElementById(id);
-let products = {};
-let current = null, scanner = null, scanActive = false;
-let historyItems = [];
-try { historyItems = JSON.parse(localStorage.getItem("barcodeHistoryWFG") || "[]"); } catch(e) { historyItems = []; }
 
-// Pastikan nama file ini SAMA PERSIS dengan nama file Excel di repository file-excel.
-const EXCEL_FILE_URL = "https://addien0504.github.io/file-excel/PRODUK%20DATA%20WFG.xlsx";
-let databaseReady = false;
+    <!-- KOLOM KANAN: Hasil, Ringkasan Stok & Riwayat (7 Kolom) -->
+    <div class="lg:col-span-7 space-y-5">
+      
+      <!-- Kartu Status Hasil Scan Terakhir -->
+      <div id="result-card" class="bg-white p-5 rounded-xl shadow-sm border-l-8 border-slate-300 transition-all">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Status Pemindaian Terakhir</span>
+            <h3 id="res-nama" class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">Siap Memindai Barang...</h3>
+          </div>
+          <span id="res-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 whitespace-nowrap">
+            STANDBY
+          </span>
+        </div>
 
-function normalizeCode(value){
-  if(value === null || value === undefined) return "";
-  if(typeof value === "number" && Number.isFinite(value)){
-    return Number.isInteger(value) ? String(value) : String(value).trim();
-  }
-  return String(value).trim();
-}
+        <div class="grid grid-cols-3 gap-3 mt-4 pt-3.5 border-t border-slate-100">
+          <div>
+            <p class="text-[11px] text-slate-400">Full Barcode</p>
+            <p id="res-full-code" class="font-mono font-semibold text-slate-700 text-xs sm:text-sm mt-0.5 truncate">-</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-400">Kode 6 Digit</p>
+            <p id="res-short-code" class="font-mono font-extrabold text-emerald-600 text-sm sm:text-base mt-0.5">-</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-400">Info / Keterangan</p>
+            <p id="res-extra" class="font-medium text-slate-700 text-xs sm:text-sm mt-0.5 truncate">-</p>
+          </div>
+        </div>
+      </div>
 
-async function loadProductsFromGitHub(){
-  const status = $("dbStatus");
-  const message = $("dbMessage");
-  status.textContent = "Memuat database Excel...";
-  message.textContent = "Mengunduh file Excel dari GitHub Pages.";
+      <!-- Dashboard Ringkasan Total per Produk -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+          <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">
+            <i class="fas fa-chart-pie mr-1.5 text-emerald-600"></i>Ringkasan Total per Item
+          </h3>
+          <div class="text-xs font-bold text-slate-600">
+            Total Keseluruhan: <span id="grand-total-qty" class="text-emerald-600 text-sm">0</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[180px]">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100/70 text-slate-500 text-[11px] uppercase border-b border-slate-200">
+                <th class="py-2 px-4">Kode (6 Digit)</th>
+                <th class="py-2 px-4">Nama Finish Goods</th>
+                <th class="py-2 px-4 text-center">Jml Scan</th>
+                <th class="py-2 px-4 text-right">Total Qty</th>
+              </tr>
+            </thead>
+            <tbody id="summary-body" class="divide-y divide-slate-100 text-xs">
+              <tr>
+                <td colspan="4" class="py-5 text-center text-slate-400">Belum ada ringkasan barang.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-  try {
-    if (!window.XLSX) {
-      throw new Error("Library pembaca Excel belum termuat. Periksa koneksi internet.");
-    }
-
-    // Ambil file .xlsx secara langsung; halaman GitHub Pages bukan API JSON.
-    const response = await fetch(EXCEL_FILE_URL, {cache:"no-store"});
-    if (!response.ok) {
-      throw new Error("File Excel tidak ditemukan (HTTP " + response.status + "). Periksa nama file dan alamatnya.");
-    }
-
-    const buffer = await response.arrayBuffer();
-    const workbook = XLSX.read(buffer, {type:"array"});
-    const firstSheetName = workbook.SheetNames[0];
-    if (!firstSheetName) throw new Error("Workbook Excel tidak memiliki sheet.");
-
-    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], {
-      header:1, defval:"", raw:true
-    });
-
-    // Mengikuti format pada kode awal: data mulai baris Excel ke-4,
-    // kode barang kolom C, nama kolom D, satuan kolom E, kategori kolom F.
-    const loaded = {};
-    for (let i = 3; i < rows.length; i++) {
-      const row = rows[i] || [];
-      const code = normalizeCode(row[2]);
-      const name = String(row[3] ?? "").trim();
-      if (!code || !name) continue;
-      loaded[code] = {
-        name,
-        unit: String(row[4] ?? "").trim(),
-        category: String(row[5] ?? "").trim()
-      };
-    }
-
-    if (!Object.keys(loaded).length) {
-      throw new Error("File Excel terbuka, tetapi data tidak terbaca. Periksa apakah data mulai baris 4 dan kolom C-F sesuai.");
-    }
-
-    products = loaded;
-    databaseReady = true;
-    status.textContent = "Database aktif: " + Object.keys(products).length + " produk";
-    message.textContent = "Berhasil memuat " + Object.keys(products).length + " produk dari Excel.";
-    message.style.color = "";
-    $("searchBtn").disabled = false;
-  } catch(error) {
-    databaseReady = false;
-    status.textContent = "Database gagal dimuat";
-    message.textContent = error.message;
-    message.style.color = "#b42318";
-    $("searchBtn").disabled = true;
-    console.error("Gagal memuat database WFG:", error);
-  }
-}
-
-function lookup(rawCode){
-  const code = String(rawCode ?? "").trim();
-  if (!databaseReady) {
-    alert("Database produk belum berhasil dimuat. Periksa nama file Excel dan koneksi internet, lalu muat ulang halaman.");
-    return;
-  }
-  if (!code) {
-    alert("Masukkan atau scan kode barang terlebih dahulu.");
-    return;
-  }
-
-  const product = products[code];
-  current = {
-    time:new Date().toLocaleString("id-ID"),
-    code,
-    name:product ? product.name : "Produk tidak ditemukan",
-    unit:product ? product.unit : "-",
-    category:product ? product.category : "-",
-    status:product ? "Ditemukan" : "Kode tidak ada di database"
-  };
-
-  const box = $("result");
-  box.classList.remove("hidden");
-  box.innerHTML = product
-    ? `<div class="status">✓ PRODUK DITEMUKAN</div><h3>${escapeHtml(product.name)}</h3><div class="code">Kode: ${escapeHtml(code)}</div><p>Satuan: ${escapeHtml(product.unit || "-")}<br>Kategori: ${escapeHtml(product.category || "-")}</p>`
-    : `<div class="status" style="color:#b42318">PRODUK TIDAK DITEMUKAN</div><h3>Kode ${escapeHtml(code)}</h3><p>Kode ini tidak ditemukan dalam database Excel. Periksa kode yang dipindai dan kolom kode barang pada Excel.</p>`;
-}
-function escapeHtml(s){
-  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-
-$("searchBtn").addEventListener("click",()=>lookup($("barcodeInput").value));
-$("barcodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")lookup($("barcodeInput").value)});
-$("clearBtn").addEventListener("click",()=>{
-  $("barcodeInput").value="";
-  $("result").classList.add("hidden");
-  current=null;
-  $("barcodeInput").focus();
-});
-
-function renderHistory(){
-  const body=$("historyBody");
-  if(!historyItems.length){
-    body.innerHTML='<tr><td colspan="6" class="empty">Belum ada data tersimpan.</td></tr>';
-    return;
-  }
-  body.innerHTML=historyItems.slice().reverse().map(x=>
-    `<tr><td>${escapeHtml(x.time)}</td><td class="code">${escapeHtml(x.code)}</td><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.unit||"-")}</td><td>${escapeHtml(x.category||"-")}</td><td>${escapeHtml(x.status)}</td></tr>`
-  ).join("");
-}
-
-$("saveBtn").addEventListener("click",()=>{
-  if(!current){alert("Lakukan scan atau pencarian kode barang terlebih dahulu.");return;}
-  historyItems.push(current);
-  localStorage.setItem("barcodeHistoryWFG",JSON.stringify(historyItems));
-  renderHistory();
-  alert("Hasil berhasil disimpan di browser ini.");
-});
-$("clearHistoryBtn").addEventListener("click",()=>{
-  if(confirm("Hapus semua riwayat pada browser ini?")){
-    historyItems=[];
-    localStorage.removeItem("barcodeHistoryWFG");
-    renderHistory();
-  }
-});
-$("downloadBtn").addEventListener("click",()=>{
-  if(!historyItems.length){alert("Belum ada riwayat untuk di-download.");return;}
-  const rows=[["Waktu","Kode Barang","Nama Barang","Satuan","Kategori","Status"],
-    ...historyItems.map(x=>[x.time,x.code,x.name,x.unit,x.category,x.status])];
-  const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
-  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="riwayat-barcode-WFG.csv";a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-});
-
-$("startScan").addEventListener("click",async()=>{
-  if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
-    alert("Scan kamera hanya diaktifkan untuk HP. Di komputer, gunakan input manual atau scanner barcode USB.");
-    return;
-  }
-  if(!window.Html5Qrcode){
-    alert("Library scanner belum termuat. Periksa koneksi internet.");
-    return;
-  }
-  try{
-    scanner=new Html5Qrcode("reader");
-    await scanner.start({facingMode:"environment"},{fps:12,qrbox:{width:280,height:150}},decoded=>{
-      $("barcodeInput").value=decoded;
-      lookup(decoded);
-      stopScanner();
-    },()=>{});
-    scanActive=true;
-    $("startScan").classList.add("hidden");
-    $("stopScan").classList.remove("hidden");
-  }catch(e){
-    alert("Kamera tidak dapat dibuka. Pastikan izin kamera diberikan dan halaman menggunakan HTTPS.");
-  }
-});
-
-async function stopScanner(){
-  if(scanner&&scanActive){
-    try{await scanner.stop();scanner.clear();}catch(e){}
-  }
-  scanActive=false;
-  $("startScan").classList.remove("hidden");
-  $("stopScan").classList.add("hidden");
-}
-$("stopScan").addEventListener("click",stopScanner);
-
-renderHistory();
-$("searchBtn").disabled=true;
-loadProductsFromGitHub();
-</script>
-</body>
-  </html>
-  
+      <!-- Tabel Log Detail Riwayat Scan -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
