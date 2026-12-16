@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#12233f">
+<title>Warehouse Barcode Scanner - WFG</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#12233f;--blue:#2563eb;--bg:#f3f6fb;--ink:#172033;--muted:#697586;--line:#e4eaf2;--green:#12805c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:22px max(20px,calc((100% - 1080px)/2))}
+header .eyebrow{font-size:12px;letter-spacing:1.5px;color:#a9c3ed;text-transform:uppercase}
+header h1{font-size:24px;margin:7px 0 4px}header p{margin:0;color:#c8d4e5;font-size:14px}
+main{max-width:1080px;margin:24px auto;padding:0 18px 40px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 5px 20px #14213b08}
+.card h2{font-size:17px;margin:0 0 6px}.sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 7px}
+input{width:100%;padding:13px 14px;border:1px solid #cfd8e5;border-radius:9px;font-size:15px;outline:none}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2563eb18}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:9px;padding:11px 15px;font-weight:650;cursor:pointer;font-size:13px}
+.primary{background:var(--blue);color:#fff}.secondary{background:#eaf0f8;color:#24344d}.success{background:#e6f5ef;color:#08734f}.danger{background:#fff0f0;color:#b42318}
+#reader{width:100%;max-width:420px;margin:12px auto 0;overflow:hidden;border-radius:10px}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+.result{margin-top:15px;border:1px solid var(--line);border-radius:11px;padding:15px;background:#fbfcfe}
+.result .status{font-size:11px;color:var(--green);font-weight:750;text-transform:uppercase;letter-spacing:.6px}
+.result h3{font-size:18px;margin:7px 0}.code{font-family:monospace;color:#40516a;font-size:13px}
+.result p{font-size:13px;color:var(--muted);margin:6px 0 0}
+.history-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.empty{text-align:center;color:var(--muted);padding:25px 8px;font-size:13px}
+.full{grid-column:1/-1}.hidden{display:none!important}
+footer{text-align:center;color:#8490a1;font-size:12px;padding:18px}
+.count{display:inline-block;background:#eaf0f8;color:#24344d;padding:5px 9px;border-radius:20px;font-size:12px;margin-top:12px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}header h1{font-size:21px}.full{grid-column:auto}.card{padding:17px}table{font-size:12px}th,td{padding:9px 5px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Warehouse tools • WFG</div>
+  <h1>Barcode Scanner</h1>
+  <p>Pencarian dan pencatatan kode barang</p>
+  <div class="count" id="dbStatus">Menghubungkan database GitHub...</div>
+</header>
+<main>
+<div class="grid">
+  <section class="card">
+    <h2>1. Scan Barcode</h2>
+    <p class="sub">Pemindaian menggunakan kamera HP.</p>
+    <button class="primary" id="startScan">Buka Kamera HP</button>
+    <button class="secondary hidden" id="stopScan">Tutup Kamera</button>
+    <div id="reader"></div>
+    <p class="note">Buka halaman ini melalui browser HP dan izinkan akses kamera. Kamera memerlukan HTTPS. Scanner USB dapat digunakan melalui kolom input di sebelah kanan.</p>
+  </section>
+  <section class="card">
+    <h2>2. Input Kode Barang</h2>
+    <p class="sub">Masukkan kode secara manual atau gunakan scanner USB.</p>
+    <label for="barcodeInput">Kode barang</label>
+    <input id="barcodeInput" type="text" placeholder="Contoh: 441567" autocomplete="off">
+    <p class="note" id="dbMessage">Sedang memuat data produk dari GitHub.</p>
+    <div class="actions">
+      <button class="primary" id="searchBtn">Search</button>
+      <button class="secondary" id="clearBtn">Clear</button>
+    </div>
+    <div id="result" class="result hidden" aria-live="polite"></div>
+  </section>
+  <section class="card full">
+    <div class="history-head">
+      <div><h2>3. Riwayat Scan</h2><p class="sub" style="margin:5px 0 0">Hasil yang disimpan pada browser/perangkat ini.</p></div>
+      <div class="actions" style="margin:0">
+        <button class="success" id="saveBtn">Save Hasil</button>
+        <button class="secondary" id="downloadBtn">Download CSV</button>
+        <button class="danger" id="clearHistoryBtn">Hapus Riwayat</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table><thead><tr><th>Waktu</th><th>Kode Barang</th><th>Nama Barang</th><th>Satuan</th><th>Kategori</th><th>Status</th></tr></thead>
+      <tbody id="historyBody"><tr><td colspan="6" class="empty">Belum ada data tersimpan.</td></tr></tbody></table>
+    </div>
+    <p class="note">Data produk dimuat langsung dari file PRODUK DATA WFG.xlsx di GitHub setiap kali aplikasi dibuka. Riwayat scan masih disimpan di browser/perangkat ini (localStorage), belum tersinkron antar-HP.</p>
+  </section>
+</div>
+</main>
+<footer>Warehouse Barcode Scanner • WFG</footer>
+<script>
+const $ = id => document.getElementById(id);
+let products = {};
+let current = null, scanner = null, scanActive = false;
+let historyItems = [];
+try { historyItems = JSON.parse(localStorage.getItem("barcodeHistoryWFG") || "[]"); } catch(e) { historyItems = []; }
+
+
+const GITHUB_REPO_API = "https://api.github.com/repos/Addien0504/idul_fitri/contents/";
+const EXCEL_FILE_NAME = "PRODUK DATA WFG.xlsx";
+let databaseReady = false;
+
+function normalizeCode(value){
+  if(value === null || value === undefined) return "";
+  if(typeof value === "number" && Number.isFinite(value)){
+    return Number.isInteger(value) ? String(value) : String(value).trim();
+  }
+  return String(value).trim();
+}
+
+async function loadProductsFromGitHub(){
+  const status = $("dbStatus");
+  const message = $("dbMessage");
+  try{
+    if(!window.XLSX) throw new Error("Library pembaca Excel belum termuat. Periksa koneksi internet.");
+    const listResponse = await fetch(GITHUB_REPO_API, {cache:"no-store"});
+    if(!listResponse.ok) throw new Error("Repository GitHub tidak dapat diakses (HTTP " + listResponse.status + "). Pastikan repository bersifat publik.");
+    const files = await listResponse.json();
+    const excelFile = files.find(file => file.type === "file" && file.name.toLowerCase() === EXCEL_FILE_NAME.toLowerCase());
+    if(!excelFile || !excelFile.download_url){
+      throw new Error('File "' + EXCEL_FILE_NAME + '" tidak ditemukan di folder utama repository. Periksa nama file dan lokasinya.');
+    }
+    const excelResponse = await fetch(excelFile.download_url, {cache:"no-store"});
+    if(!excelResponse.ok) throw new Error("File Excel gagal diunduh (HTTP " + excelResponse.status + ").");
+    const buffer = await excelResponse.arrayBuffer();
+    const workbook = XLSX.read(buffer, {type:"array"});
+    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(firstSheet, {header:1, defval:"", raw:true});
+    const loaded = {};
+    for(let i=3; i<rows.length; i++){
+      const row = rows[i] || [];
+      const code = normalizeCode(row[2]);
+      const name = String(row[3] ?? "").trim();
+      if(!code || !name) continue;
+      loaded[code] = {
+        name,
+        unit: String(row[4] ?? "").trim(),
+        category: String(row[5] ?? "").trim()
+      };
+    }
+    if(!Object.keys(loaded).length) throw new Error("Excel berhasil dibuka, tetapi kolom Kode Barang dan Nama Barang tidak terbaca. Periksa susunan kolom Excel.");
+    products = loaded;
+    databaseReady = true;
+    status.textContent = "Database GitHub aktif: " + Object.keys(products).length + " produk";
+    message.textContent = "Database berhasil dimuat dari GitHub: " + Object.keys(products).length + " produk.";
+    $("searchBtn").disabled = false;
+  }catch(error){
+    databaseReady = false;
+    status.textContent = "Database gagal dimuat";
+    message.textContent = error.message;
+    message.style.color = "#b42318";
+    console.error("Gagal memuat database WFG:", error);
+  }
+}
+
+function lookup(rawCode){
+  const code = String(rawCode ?? "").trim();
+  if(!databaseReady){alert("Database produk belum berhasil dimuat. Periksa koneksi GitHub lalu muat ulang halaman.");return;}
+  if(!code){alert("Masukkan atau scan kode barang terlebih dahulu.");return;}
+  const product = products[code];
+  current = {
+    time:new Date().toLocaleString("id-ID"),
+    code,
+    name:product ? product.name : "Produk tidak ditemukan",
+    unit:product ? product.unit : "-",
+    category:product ? product.category : "-",
+    status:product ? "Ditemukan" : "Kode tidak ada di database"
+  };
+  const box = $("result");
+  box.classList.remove("hidden");
+  box.innerHTML = product
+    ? `<div class="status">✓ PRODUK DITEMUKAN</div><h3>${escapeHtml(product.name)}</h3><div class="code">Kode: ${escapeHtml(code)}</div><p>Satuan: ${escapeHtml(product.unit || "-")}<br>Kategori: ${escapeHtml(product.category || "-")}</p>`
+    : `<div class="status" style="color:#b42318">PRODUK TIDAK DITEMUKAN</div><h3>Kode ${escapeHtml(code)}</h3><p>Kode ini tidak terdapat dalam 664 data barang dari file Excel. Periksa apakah yang dipindai adalah Kode Barang, bukan barcode kemasan lain.</p>`;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("searchBtn").addEventListener("click",()=>lookup($("barcodeInput").value));
+$("barcodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")lookup($("barcodeInput").value)});
+$("clearBtn").addEventListener("click",()=>{$("barcodeInput").value="";$("result").classList.add("hidden");current=null;$("barcodeInput").focus();});
+function renderHistory(){
+ const body=$("historyBody");
+ if(!historyItems.length){body.innerHTML='<tr><td colspan="6" class="empty">Belum ada data tersimpan.</td></tr>';return;}
+ body.innerHTML=historyItems.slice().reverse().map(x=>`<tr><td>${escapeHtml(x.time)}</td><td class="code">${escapeHtml(x.code)}</td><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.unit||"-")}</td><td>${escapeHtml(x.category||"-")}</td><td>${escapeHtml(x.status)}</td></tr>`).join("");
+}
+$("saveBtn").addEventListener("click",()=>{
+ if(!current){alert("Lakukan scan atau pencarian kode barang terlebih dahulu.");return;}
+ historyItems.push(current);
+ localStorage.setItem("barcodeHistoryWFG",JSON.stringify(historyItems));
+ renderHistory();alert("Hasil berhasil disimpan di browser ini.");
+});
+$("clearHistoryBtn").addEventListener("click",()=>{
+ if(confirm("Hapus semua riwayat pada browser ini?")){historyItems=[];localStorage.removeItem("barcodeHistoryWFG");renderHistory();}
+});
+$("downloadBtn").addEventListener("click",()=>{
+ if(!historyItems.length){alert("Belum ada riwayat untuk di-download.");return;}
+ const rows=[["Waktu","Kode Barang","Nama Barang","Satuan","Kategori","Status"],...historyItems.map(x=>[x.time,x.code,x.name,x.unit,x.category,x.status])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+ const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="riwayat-barcode-WFG.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("startScan").addEventListener("click",async()=>{
+ if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){alert("Scan kamera hanya diaktifkan untuk HP. Di komputer, gunakan input manual atau scanner barcode USB.");return;}
+ if(!window.Html5Qrcode){alert("Library scanner belum termuat. Periksa koneksi internet.");return;}
+ try{
+  scanner=new Html5Qrcode("reader");
+  await scanner.start({facingMode:"environment"},{fps:12,qrbox:{width:280,height:150}},decoded=>{
+    $("barcodeInput").value=decoded;lookup(decoded);stopScanner();
+  },()=>{});
+  scanActive=true;$("startScan").classList.add("hidden");$("stopScan").classList.remove("hidden");
+ }catch(e){alert("Kamera tidak dapat dibuka. Pastikan izin kamera diberikan dan halaman menggunakan HTTPS.");}
+});
+async function stopScanner(){
+ if(scanner&&scanActive){try{await scanner.stop();scanner.clear();}catch(e){}}
+ scanActive=false;$("startScan").classList.remove("hidden");$("stopScan").classList.add("hidden");
+}
+$("stopScan").addEventListener("click",stopScanner);
+renderHistory();
+$("searchBtn").disabled = true;
+loadProductsFromGitHub();
+</script>
+</body>
+</html>
