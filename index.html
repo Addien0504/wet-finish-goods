@@ -4,20 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FG-SCANNER PRO | Finish Goods Warehouse System</title>
-  <!-- Tailwind CSS -->
-  <script src="https://tailwindcss.com"></script>
-  <!-- SheetJS (Pembaca & Export Excel) -->
-  <script src="https://sheetjs.com"></script>
-  <!-- Html5-QRCode (Kamera Scanner) -->
-  <script src="https://unpkg.com" type="text/javascript"></script>
-  <!-- Font Awesome Icons -->
-  <link href="https://cloudflare.com" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
-    @import url('https://googleapis.com');
-    body { font-family: 'Inter', sans-serif; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #reader {
+      position: relative;
+      width: 100%;
+    }
+    #reader video {
+      width: 100% !important;
+      height: auto !important;
+      border-radius: 0.75rem;
+      object-fit: cover;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Info Mode Lokal -->
+  <div id="local-mode-banner" class="hidden bg-sky-900 text-sky-100 px-4 py-2.5 text-xs border-b border-sky-800">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fas fa-mobile-screen-button text-sky-400 text-sm"></i>
+        <span><b>Mode File Lokal:</b> Gunakan tombol <b>"Jepret / Foto Barcode"</b> di bawah untuk tes kamera HP secara lokal. (Video live otomatis aktif setelah di-hosting ke GitHub).</span>
+      </div>
+    </div>
+  </div>
 
   <!-- Navbar / Header -->
   <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
@@ -28,17 +45,17 @@
         </div>
         <div>
           <h1 class="text-lg font-extrabold tracking-wide">FG-SCANNER <span class="text-emerald-400">PRO</span></h1>
-          <p class="text-[11px] text-slate-400">Finish Goods Warehouse Verification & Counting</p>
+          <p class="text-[11px] text-slate-400">Finish Goods Warehouse Verification &amp; Counting</p>
         </div>
       </div>
-      
+
       <!-- Status Database -->
       <div class="flex items-center gap-2.5">
         <div id="db-status" class="flex items-center gap-2 text-xs bg-slate-800 px-3.5 py-1.5 rounded-full border border-slate-700">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" id="status-dot"></span>
           <span id="status-text" class="font-medium">Menghubungkan GitHub...</span>
         </div>
-        <button onclick="autoLoadFromGitHubDir()" title="Sinkronisasi Ulang Excel" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-full text-xs border border-slate-700 transition">
+        <button onclick="autoLoadFromGitHubDir()" title="Sinkronisasi Ulang Excel" class="bg-slate-800 hover:bg-slate-700 text-slate-200 w-8 h-8 rounded-full text-xs border border-slate-700 flex items-center justify-center transition">
           <i class="fas fa-sync-alt"></i>
         </button>
       </div>
@@ -46,35 +63,52 @@
   </header>
 
   <!-- Main Content -->
-  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-    
-    <!-- KOLOM KIRI: Kontrol Scanner & Pengaturan (5 Kolom) -->
-    <div class="lg:col-span-5 space-y-5">
-      
-      <!-- Info File Aktif -->
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
-        <div class="overflow-hidden pr-2">
-          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Database Excel Aktif</p>
-          <p id="active-file-name" class="text-sm font-bold text-slate-700 truncate mt-0.5">addien0504/file-excel</p>
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- KOLOM KIRI: Kontrol Scanner & Pengaturan -->
+    <div class="lg:col-span-5 space-y-4">
+
+      <!-- Info File & Upload Manual Fallback -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="overflow-hidden pr-2">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Database Excel Aktif</p>
+            <p id="active-file-name" class="text-sm font-bold text-slate-700 truncate mt-0.5">addien0504/file-excel</p>
+          </div>
+          <span class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md font-semibold whitespace-nowrap">
+            <i class="fas fa-check-circle mr-1"></i>6-Digit Prefix
+          </span>
         </div>
-        <span class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md font-semibold whitespace-nowrap">
-          <i class="fas fa-check-circle mr-1"></i>6-Digit Prefix
-        </span>
+
+        <!-- Opsi Upload Manual Excel -->
+        <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-500">Atau muat file Excel langsung:</span>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md text-[11px] font-semibold transition border border-slate-300">
+            <i class="fas fa-folder-open mr-1 text-amber-600"></i> Pilih File Excel
+            <input type="file" id="local-excel-input" accept=".xlsx,.xls,.csv" onchange="handleLocalExcelUpload(event)" class="hidden">
+          </label>
+        </div>
+
+        <!-- Preview 1 Baris Data Terbaca -->
+        <div id="db-debug-info" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600">
+          <p class="font-bold text-slate-700 mb-0.5"><i class="fas fa-info-circle text-emerald-600 mr-1"></i>Contoh Data Terbaca (Baris 1):</p>
+          <p id="db-sample-text" class="font-mono text-[10px] text-slate-500 break-all">-</p>
+        </div>
       </div>
 
-      <!-- Pengaturan Operasional (Qty & Anti-Duplikat) -->
+      <!-- Pengaturan Operasional -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 grid grid-cols-2 gap-4">
         <div>
-          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Default Qty / Scan</label>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Default Qty / Scan</label>
           <div class="flex items-center">
-            <button type="button" onclick="adjustDefaultQty(-1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-l-lg font-bold">-</button>
+            <button type="button" onclick="adjustDefaultQty(-1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-l-lg font-bold transition">-</button>
             <input type="number" id="default-qty" value="1" min="1" class="w-full text-center py-1.5 border-y border-slate-200 text-sm font-bold focus:outline-none">
-            <button type="button" onclick="adjustDefaultQty(1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-r-lg font-bold">+</button>
+            <button type="button" onclick="adjustDefaultQty(1)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-r-lg font-bold transition">+</button>
           </div>
         </div>
-        
+
         <div class="flex flex-col justify-center">
-          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Validasi Duplikat</label>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Validasi Duplikat</label>
           <label class="inline-flex items-center cursor-pointer mt-1">
             <input type="checkbox" id="prevent-duplicate" checked class="sr-only peer">
             <div class="relative w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
@@ -84,26 +118,53 @@
       </div>
 
       <!-- Kamera & Input Scanner -->
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <div class="flex justify-between items-center mb-3">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex justify-between items-center">
           <h2 class="font-bold text-slate-700 text-sm"><i class="fas fa-camera mr-2 text-emerald-600"></i>Kamera Barcode</h2>
           <button id="toggle-cam-btn" onclick="toggleCamera()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shadow-sm transition">
             <i class="fas fa-play mr-1"></i> Mulai Kamera
           </button>
         </div>
-        
-        <div id="reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px] flex flex-col items-center justify-center text-slate-400 text-xs p-4 text-center">
+
+        <!-- Tombol Utama untuk Tes Kamera Lokal (Jepret Kamera Bawaan HP) -->
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 text-center">
+            <i class="fas fa-camera"></i> Jepret Kamera HP
+            <input type="file" accept="image/*" capture="environment" onchange="scanFromImageFile(event)" class="hidden">
+          </label>
+          <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-white py-2.5 px-3 rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 text-center">
+            <i class="fas fa-image"></i> Pilih Foto Galeri
+            <input type="file" accept="image/*" onchange="scanFromImageFile(event)" class="hidden">
+          </label>
+        </div>
+
+        <!-- Pilihan Lensa Kamera -->
+        <div id="camera-select-wrapper" class="hidden">
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Pilih Lensa Kamera:</label>
+          <select id="camera-select" onchange="switchCameraDevice()" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </select>
+        </div>
+
+        <!-- Area Preview Video Kamera -->
+        <div id="reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[190px] flex flex-col items-center justify-center text-slate-400 text-xs p-4 text-center">
           <i class="fas fa-qrcode text-3xl mb-2 text-slate-600"></i>
-          <span>Klik "Mulai Kamera" untuk memindai via kamera HP/Laptop</span>
+          <span>Klik "Jepret Kamera HP" untuk tes lokal, atau "Mulai Kamera" saat sudah online (HTTPS)</span>
+        </div>
+
+        <!-- Pesan Error Kamera -->
+        <div id="camera-error-box" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 space-y-1">
+          <p class="font-bold"><i class="fas fa-info-circle mr-1"></i>Info Video Live Lokal:</p>
+          <p id="camera-error-msg" class="text-[11px]"></p>
+          <p class="text-[11px] text-slate-600 pt-1">Untuk tes kamera di file lokal, silakan tekan tombol hijau <b>"Jepret Kamera HP"</b> di atas.</p>
         </div>
 
         <!-- Input Hardware Scanner / Manual -->
-        <div class="mt-4 pt-4 border-t border-slate-100">
+        <div class="pt-3 border-t border-slate-100">
           <label class="block text-xs font-bold text-slate-600 mb-1.5">
             <i class="fas fa-barcode mr-1 text-slate-400"></i> Scan Alat (USB/Bluetooth) atau Ketik Manual:
           </label>
           <form onsubmit="handleManualScan(event)" class="flex gap-2">
-            <input type="text" id="manual-input" placeholder="Contoh: 412149047030..." autofocus
+            <input type="text" id="manual-input" placeholder="Contoh: 412149047030..."
               class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono bg-slate-50">
             <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition">
               Input
@@ -114,15 +175,15 @@
 
     </div>
 
-    <!-- KOLOM KANAN: Hasil, Ringkasan Stok & Riwayat (7 Kolom) -->
-    <div class="lg:col-span-7 space-y-5">
-      
+    <!-- KOLOM KANAN: Hasil, Ringkasan Stok & Riwayat -->
+    <div class="lg:col-span-7 space-y-4">
+
       <!-- Kartu Status Hasil Scan Terakhir -->
       <div id="result-card" class="bg-white p-5 rounded-xl shadow-sm border-l-8 border-slate-300 transition-all">
         <div class="flex justify-between items-start gap-2">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Status Pemindaian Terakhir</span>
-            <h3 id="res-nama" class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">Siap Memindai Barang...</h3>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Pemindaian Terakhir</span>
+            <h3 id="res-nama" class="text-lg sm:text-2xl font-extrabold text-slate-800 mt-0.5">Siap Memindai Barang...</h3>
           </div>
           <span id="res-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 whitespace-nowrap">
             STANDBY
@@ -159,9 +220,9 @@
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-100/70 text-slate-500 text-[11px] uppercase border-b border-slate-200">
-                <th class="py-2 px-4">Kode (6 Digit)</th>
+                <th class="py-2 px-4">Kode</th>
                 <th class="py-2 px-4">Nama Finish Goods</th>
-                <th class="py-2 px-4 text-center">Jml Scan</th>
+                <th class="py-2 px-4 text-center">Scan</th>
                 <th class="py-2 px-4 text-right">Total Qty</th>
               </tr>
             </thead>
@@ -176,3 +237,719 @@
 
       <!-- Tabel Log Detail Riwayat Scan -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+          <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">
+            <i class="fas fa-list-check mr-1.5 text-slate-500"></i>Log Detail Scan (<span id="scan-count">0</span>)
+          </h3>
+          <div class="flex gap-2">
+            <button onclick="exportReportToExcel()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold shadow-sm transition">
+              <i class="fas fa-file-excel mr-1"></i> Download Excel
+            </button>
+            <button onclick="clearHistory()" class="text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg font-semibold transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[300px]">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100/70 text-slate-500 text-[11px] uppercase border-b border-slate-200">
+                <th class="py-2.5 px-3">Waktu</th>
+                <th class="py-2.5 px-3">Kode</th>
+                <th class="py-2.5 px-3">Nama Produk</th>
+                <th class="py-2.5 px-3 text-center">Qty</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="history-body" class="divide-y divide-slate-100 text-xs">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-slate-400">Belum ada aktivitas scan.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const GITHUB_USER = "addien0504";
+    const GITHUB_REPO = "file-excel";
+    const PAGES_BASE_URL = "https://" + GITHUB_USER + ".github.io/" + GITHUB_REPO + "/";
+    const GITHUB_API_URL = "https://api.github.com/repos/" + GITHUB_USER + "/" + GITHUB_REPO + "/contents/";
+
+    let productDatabase = [];
+    let scanHistory = [];
+    let html5QrcodeScanner = null;
+    let isCameraRunning = false;
+    let lastCameraCode = "";
+    let lastCameraTime = 0;
+
+    function playBeep(type) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === "success") {
+          osc.frequency.value = 1050;
+          osc.type = "sine";
+          gain.gain.value = 0.2;
+          osc.start();
+          setTimeout(function() { osc.stop(); }, 110);
+        } else if (type === "duplicate") {
+          osc.frequency.value = 500;
+          osc.type = "triangle";
+          gain.gain.value = 0.25;
+          osc.start();
+          setTimeout(function() { osc.stop(); }, 220);
+        } else {
+          osc.frequency.value = 220;
+          osc.type = "sawtooth";
+          gain.gain.value = 0.25;
+          osc.start();
+          setTimeout(function() { osc.stop(); }, 320);
+        }
+      } catch (e) {}
+    }
+
+    function adjustDefaultQty(delta) {
+      const input = document.getElementById("default-qty");
+      let val = parseInt(input.value, 10) || 1;
+      input.value = Math.max(1, val + delta);
+    }
+
+    function parseWorkbookBuffer(arrayBuffer, fileName) {
+      const statusDot = document.getElementById("status-dot");
+      const statusText = document.getElementById("status-text");
+      const fileNameLabel = document.getElementById("active-file-name");
+      const debugBox = document.getElementById("db-debug-info");
+      const sampleText = document.getElementById("db-sample-text");
+
+      const workbook = XLSX.read(arrayBuffer, { type: "array" });
+      let parsedItems = [];
+
+      for (let s = 0; s < workbook.SheetNames.length; s++) {
+        const sheetName = workbook.SheetNames[s];
+        const worksheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+        if (!rows || rows.length === 0) continue;
+
+        let headerRowIdx = -1;
+        let codeColIdx = -1;
+        let nameColIdx = -1;
+
+        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+          const row = rows[r].map(function(cell) { return String(cell).trim().toLowerCase(); });
+          const foundCode = row.findIndex(function(c) {
+            return /^(kode|code|sku|barcode|id|item|material|plu|no\.?\s*barang)/.test(c);
+          });
+          const foundName = row.findIndex(function(c) {
+            return /(nama|produk|product|barang|deskripsi|description|uraian|item\s*name)/.test(c);
+          });
+
+          if (foundCode !== -1 || foundName !== -1) {
+            headerRowIdx = r;
+            codeColIdx = foundCode;
+            nameColIdx = foundName;
+            break;
+          }
+        }
+
+        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+        for (let r = startRow; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row || row.length === 0) continue;
+
+          const cleanCells = row.map(function(c) {
+            return String(c === null || c === undefined ? "" : c).replace(/^['"]+|['"]+$/g, "").trim();
+          });
+
+          let rawCode = "";
+          let rawName = "";
+          let extraParts = [];
+
+          if (codeColIdx !== -1 && cleanCells[codeColIdx]) {
+            rawCode = cleanCells[codeColIdx];
+          } else {
+            for (let c = 0; c < cleanCells.length; c++) {
+              if (/^[A-Za-z0-9]{6,}$/.test(cleanCells[c])) {
+                codeColIdx = c;
+                rawCode = cleanCells[c];
+                break;
+              }
+            }
+          }
+
+          if (!rawCode) continue;
+
+          if (nameColIdx !== -1 && cleanCells[nameColIdx] && /[A-Za-z]/.test(cleanCells[nameColIdx])) {
+            rawName = cleanCells[nameColIdx];
+          } else {
+            let bestTextCol = -1;
+            let bestTextLen = 0;
+            for (let c = 0; c < cleanCells.length; c++) {
+              if (c === codeColIdx || !cleanCells[c]) continue;
+              if (/[A-Za-z]/.test(cleanCells[c]) && cleanCells[c].length > bestTextLen) {
+                bestTextLen = cleanCells[c].length;
+                bestTextCol = c;
+                rawName = cleanCells[c];
+              }
+            }
+            if (bestTextCol !== -1 && nameColIdx === -1) {
+              nameColIdx = bestTextCol;
+            }
+          }
+
+          for (let c = 0; c < cleanCells.length; c++) {
+            if (c !== codeColIdx && c !== nameColIdx && cleanCells[c] !== "") {
+              extraParts.push(cleanCells[c]);
+            }
+          }
+
+          const kode6 = rawCode.substring(0, 6);
+          if (kode6.length === 6) {
+            parsedItems.push({
+              kode: kode6,
+              nama: rawName || "Produk " + kode6,
+              extra: extraParts.join(" | ") || "-"
+            });
+          }
+        }
+
+        if (parsedItems.length > 0) break;
+      }
+
+      productDatabase = parsedItems;
+      fileNameLabel.innerText = fileName;
+
+      if (productDatabase.length > 0) {
+        statusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        statusText.innerText = "Aktif (" + productDatabase.length + " SKU)";
+        debugBox.classList.remove("hidden");
+        sampleText.innerText = "Kode: [" + productDatabase[0].kode + "] -> Nama: " + productDatabase[0].nama;
+      } else {
+        statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        statusText.innerText = "0 Data Terbaca!";
+        debugBox.classList.remove("hidden");
+        sampleText.innerText = "File terbuka, tetapi tidak ditemukan kolom berisi kode minimal 6 digit.";
+      }
+    }
+
+    async function autoLoadFromGitHubDir() {
+      const statusDot = document.getElementById("status-dot");
+      const statusText = document.getElementById("status-text");
+
+      statusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
+      statusText.innerText = "Mencari file Excel...";
+
+      try {
+        const dirResponse = await fetch(GITHUB_API_URL + "?t=" + new Date().getTime());
+        if (!dirResponse.ok) {
+          throw new Error("GitHub API Limit / Repo Private (" + dirResponse.status + ")");
+        }
+
+        const files = await dirResponse.json();
+        const excelFile = files.find(function(f) {
+          return /\.(xlsx|xls|csv)$/i.test(f.name);
+        });
+
+        if (!excelFile) throw new Error("File Excel tidak ditemukan");
+
+        statusText.innerText = "Mengunduh " + excelFile.name + "...";
+
+        const targetUrl = excelFile.download_url || (PAGES_BASE_URL + encodeURIComponent(excelFile.name));
+        const fileResponse = await fetch(targetUrl + "?t=" + new Date().getTime());
+        if (!fileResponse.ok) throw new Error("Gagal mengunduh Excel");
+
+        const arrayBuffer = await fileResponse.arrayBuffer();
+        parseWorkbookBuffer(arrayBuffer, excelFile.name);
+      } catch (error) {
+        console.error(error);
+        statusDot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        statusText.innerText = error.message;
+      }
+    }
+
+    function handleLocalExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          parseWorkbookBuffer(e.target.result, file.name + " (Lokal)");
+        } catch (err) {
+          alert("Gagal membaca file Excel: " + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function processBarcode(rawBarcode, fromCamera) {
+      const cleanBarcode = String(rawBarcode).trim();
+      if (!cleanBarcode) return;
+
+      if (fromCamera) {
+        const now = Date.now();
+        if (cleanBarcode === lastCameraCode && (now - lastCameraTime) < 1800) return;
+        lastCameraCode = cleanBarcode;
+        lastCameraTime = now;
+      }
+
+      const sixDigits = cleanBarcode.substring(0, 6);
+      const preventDuplicate = document.getElementById("prevent-duplicate").checked;
+      const qtyToAdd = parseInt(document.getElementById("default-qty").value, 10) || 1;
+
+      const card = document.getElementById("result-card");
+      const resNama = document.getElementById("res-nama");
+      const resBadge = document.getElementById("res-badge");
+      const resFull = document.getElementById("res-full-code");
+      const resShort = document.getElementById("res-short-code");
+      const resExtra = document.getElementById("res-extra");
+
+      resFull.innerText = cleanBarcode;
+      resShort.innerText = sixDigits;
+
+      if (productDatabase.length === 0) {
+        playBeep("error");
+        card.className = "bg-white p-5 rounded-xl shadow-sm border-l-8 border-rose-500 transition-all";
+        resNama.innerText = "DATABASE EXCEL BELUM TERMUAT";
+        resNama.className = "text-lg sm:text-2xl font-extrabold text-rose-600 mt-0.5";
+        resBadge.innerText = "DB KOSONG";
+        resBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 whitespace-nowrap";
+        resExtra.innerText = "Klik 'Pilih File Excel' di sebelah kiri untuk memuat manual";
+        return;
+      }
+
+      const isDuplicate = scanHistory.some(function(item) {
+        return item.fullBarcode === cleanBarcode && item.isValid;
+      });
+
+      if (preventDuplicate && isDuplicate) {
+        playBeep("duplicate");
+        card.className = "bg-white p-5 rounded-xl shadow-sm border-l-8 border-amber-500 transition-all";
+        resNama.innerText = "BARCODE SUDAH PERNAH DI-SCAN!";
+        resNama.className = "text-lg sm:text-2xl font-extrabold text-amber-600 mt-0.5";
+        resBadge.innerText = "DUPLIKAT DITOLAK";
+        resBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 whitespace-nowrap";
+        resExtra.innerText = "Matikan 'Tolak Ganda' untuk scan ulang";
+        return;
+      }
+
+      const found = productDatabase.find(function(item) {
+        return item.kode === sixDigits;
+      });
+      const timeStr = new Date().toLocaleTimeString("id-ID");
+
+      if (found) {
+        playBeep("success");
+        card.className = "bg-white p-5 rounded-xl shadow-sm border-l-8 border-emerald-500 transition-all";
+        resNama.innerText = found.nama;
+        resNama.className = "text-lg sm:text-2xl font-extrabold text-slate-800 mt-0.5";
+        resBadge.innerText = "OK (+" + qtyToAdd + ")";
+        resBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap";
+        resExtra.innerText = found.extra;
+
+        scanHistory.unshift({
+          waktu: timeStr,
+          kode6: sixDigits,
+          nama: found.nama,
+          fullBarcode: cleanBarcode,
+          qty: qtyToAdd,
+          isValid: true
+        });
+      } else {
+        playBeep("error");
+        card.className = "bg-white p-5 rounded-xl shadow-sm border-l-8 border-rose-500 transition-all";
+        resNama.innerText = "KODE TIDAK TERDAFTAR";
+        resNama.className = "text-lg sm:text-2xl font-extrabold text-rose-600 mt-0.5";
+        resBadge.innerText = "TIDAK VALID";
+        resBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 whitespace-nowrap";
+        resExtra.innerText = "Kode " + sixDigits + " tidak ada di " + productDatabase.length + " data Excel";
+
+        scanHistory.unshift({
+          waktu: timeStr,
+          kode6: sixDigits,
+          nama: "TIDAK TERDAFTAR",
+          fullBarcode: cleanBarcode,
+          qty: 0,
+          isValid: false
+        });
+      }
+
+      renderTables();
+    }
+
+    function renderTables() {
+      document.getElementById("scan-count").innerText = scanHistory.length;
+      const tbody = document.getElementById("history-body");
+
+      if (scanHistory.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada aktivitas scan.</td></tr>';
+        document.getElementById("summary-body").innerHTML = '<tr><td colspan="4" class="py-5 text-center text-slate-400">Belum ada ringkasan barang.</td></tr>';
+        document.getElementById("grand-total-qty").innerText = "0";
+        return;
+      }
+
+      tbody.innerHTML = scanHistory.map(function(item, idx) {
+        const namaClass = item.isValid ? "text-slate-700" : "text-rose-600";
+        const qtyCell = item.isValid
+          ? '<input type="number" min="1" value="' + item.qty + '" onchange="updateRowQty(' + idx + ', this.value)" class="w-12 text-center border border-slate-300 rounded py-0.5 font-bold text-slate-700 focus:outline-none focus:border-emerald-500">'
+          : '-';
+        const statusCell = item.isValid
+          ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded font-bold text-[10px]">VALID</span>'
+          : '<span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold text-[10px]">ERROR</span>';
+
+        return '<tr class="hover:bg-slate-50">' +
+          '<td class="py-2 px-3 font-mono text-[11px] text-slate-500">' + item.waktu + '</td>' +
+          '<td class="py-2 px-3 font-mono font-bold text-slate-800">' + item.kode6 + '</td>' +
+          '<td class="py-2 px-3">' +
+            '<p class="font-semibold ' + namaClass + '">' + item.nama + '</p>' +
+            '<p class="font-mono text-[10px] text-slate-400">' + item.fullBarcode + '</p>' +
+          '</td>' +
+          '<td class="py-2 px-3 text-center">' + qtyCell + '</td>' +
+          '<td class="py-2 px-3">' + statusCell + '</td>' +
+          '<td class="py-2 px-3 text-center">' +
+            '<button onclick="deleteRow(' + idx + ')" class="text-slate-400 hover:text-rose-600 transition"><i class="fas fa-trash-alt"></i></button>' +
+          '</td>' +
+        '</tr>';
+      }).join("");
+
+      const summaryMap = {};
+      let grandTotal = 0;
+
+      scanHistory.forEach(function(item) {
+        if (!item.isValid) return;
+        if (!summaryMap[item.kode6]) {
+          summaryMap[item.kode6] = { kode: item.kode6, nama: item.nama, count: 0, totalQty: 0 };
+        }
+        summaryMap[item.kode6].count += 1;
+        summaryMap[item.kode6].totalQty += item.qty;
+        grandTotal += item.qty;
+      });
+
+      const summaryList = Object.values(summaryMap);
+      document.getElementById("grand-total-qty").innerText = grandTotal;
+
+      const summaryBody = document.getElementById("summary-body");
+      if (summaryList.length === 0) {
+        summaryBody.innerHTML = '<tr><td colspan="4" class="py-5 text-center text-slate-400">Belum ada item valid.</td></tr>';
+      } else {
+        summaryBody.innerHTML = summaryList.map(function(s) {
+          return '<tr class="hover:bg-slate-50">' +
+            '<td class="py-2 px-4 font-mono font-bold text-slate-700">' + s.kode + '</td>' +
+            '<td class="py-2 px-4 font-medium text-slate-800">' + s.nama + '</td>' +
+            '<td class="py-2 px-4 text-center text-slate-500">' + s.count + 'x</td>' +
+            '<td class="py-2 px-4 text-right font-extrabold text-emerald-600">' + s.totalQty + '</td>' +
+          '</tr>';
+        }).join("");
+      }
+    }
+
+    function updateRowQty(index, newVal) {
+      const parsed = parseInt(newVal, 10);
+      if (parsed && parsed > 0) {
+        scanHistory[index].qty = parsed;
+        renderTables();
+      }
+    }
+
+    function deleteRow(index) {
+      scanHistory.splice(index, 1);
+      renderTables();
+    }
+
+    function clearHistory() {
+      if (scanHistory.length === 0) return;
+      if (confirm("Hapus semua riwayat scan saat ini?")) {
+        scanHistory = [];
+        renderTables();
+      }
+    }
+
+    function handleManualScan(e) {
+      e.preventDefault();
+      const input = document.getElementById("manual-input");
+      processBarcode(input.value, false);
+      input.value = "";
+      input.focus();
+    }
+
+    function getScannerFormats() {
+      if (typeof Html5QrcodeSupportedFormats === "undefined") return undefined;
+      return [
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.ITF,
+        Html5QrcodeSupportedFormats.CODABAR,
+        Html5QrcodeSupportedFormats.QR_CODE
+      ];
+    }
+
+    function getScanConfig() {
+      return {
+        fps: 15,
+        qrbox: function(viewfinderWidth, viewfinderHeight) {
+          const width = Math.max(200, Math.floor(viewfinderWidth * 0.85));
+          const height = Math.max(100, Math.floor(viewfinderHeight * 0.45));
+          return { width: width, height: height };
+        },
+        aspectRatio: 1.5,
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true
+        }
+      };
+    }
+
+    function updateCameraUI(running) {
+      const btn = document.getElementById("toggle-cam-btn");
+      isCameraRunning = running;
+      if (running) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Matikan Kamera';
+        btn.className = "text-xs bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shadow-sm transition";
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-play mr-1"></i> Mulai Kamera';
+        btn.className = "text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shadow-sm transition";
+      }
+    }
+
+    async function startCameraWithConstraint(cameraIdOrConfig) {
+      const formats = getScannerFormats();
+      if (html5QrcodeScanner) {
+        try {
+          if (html5QrcodeScanner.isScanning) {
+            await html5QrcodeScanner.stop();
+          }
+          html5QrcodeScanner.clear();
+        } catch (e) {}
+      }
+
+      document.getElementById("reader").innerHTML = "";
+      html5QrcodeScanner = formats
+        ? new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false })
+        : new Html5Qrcode("reader", false);
+
+      await html5QrcodeScanner.start(
+        cameraIdOrConfig,
+        getScanConfig(),
+        function(decodedText) {
+          processBarcode(decodedText, true);
+        },
+        function() {}
+      );
+    }
+
+    async function toggleCamera() {
+      const btn = document.getElementById("toggle-cam-btn");
+      const errBox = document.getElementById("camera-error-box");
+      const errMsg = document.getElementById("camera-error-msg");
+      const selectWrapper = document.getElementById("camera-select-wrapper");
+      const cameraSelect = document.getElementById("camera-select");
+
+      errBox.classList.add("hidden");
+
+      if (!isCameraRunning) {
+        if (location.protocol === "content:" || location.protocol === "file:") {
+          errBox.classList.remove("hidden");
+          errMsg.innerText = "Keamanan Android memblokir video live pada file lokal (" + location.protocol + ").";
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          errBox.classList.remove("hidden");
+          errMsg.innerText = "Browser ini tidak mendukung video live langsung.";
+          return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Membuka...';
+
+        try {
+          const devices = await Html5Qrcode.getCameras();
+
+          if (devices && devices.length > 0) {
+            cameraSelect.innerHTML = devices.map(function(dev, idx) {
+              const label = dev.label || ("Kamera " + (idx + 1));
+              return '<option value="' + dev.id + '">' + label + '</option>';
+            }).join("");
+
+            const backCam = devices.find(function(d) {
+              return /back|rear|belakang|environment|0/i.test(d.label);
+            }) || devices[devices.length - 1];
+
+            cameraSelect.value = backCam.id;
+            if (devices.length > 1) {
+              selectWrapper.classList.remove("hidden");
+            }
+
+            await startCameraWithConstraint(backCam.id);
+            updateCameraUI(true);
+          } else {
+            await startCameraWithConstraint({ facingMode: "environment" });
+            updateCameraUI(true);
+          }
+        } catch (err1) {
+          try {
+            await startCameraWithConstraint({ facingMode: "user" });
+            updateCameraUI(true);
+          } catch (err2) {
+            updateCameraUI(false);
+            document.getElementById("reader").innerHTML = '<i class="fas fa-video-slash text-3xl mb-2 text-rose-500"></i><span>Video live gagal dibuka</span>';
+            errBox.classList.remove("hidden");
+            errMsg.innerText = "Detail: " + (err2 && err2.message ? err2.message : String(err1));
+          }
+        }
+      } else {
+        try {
+          if (html5QrcodeScanner) {
+            await html5QrcodeScanner.stop();
+            html5QrcodeScanner.clear();
+          }
+        } catch (e) {}
+        updateCameraUI(false);
+        selectWrapper.classList.add("hidden");
+        document.getElementById("reader").innerHTML = '<i class="fas fa-qrcode text-3xl mb-2 text-slate-600"></i><span>Kamera dimatikan</span>';
+      }
+    }
+
+    async function switchCameraDevice() {
+      const cameraSelect = document.getElementById("camera-select");
+      const selectedId = cameraSelect.value;
+      if (!selectedId || !isCameraRunning) return;
+
+      try {
+        await startCameraWithConstraint(selectedId);
+      } catch (err) {
+        alert("Gagal berpindah lensa kamera: " + err);
+      }
+    }
+
+    // Kompres & resize gambar foto kamera HP (12MP/48MP) agar barcode 1D cepat dan akurat terbaca
+    function resizeImageForScan(file, maxDim) {
+      return new Promise(function(resolve, reject) {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = function() {
+          URL.revokeObjectURL(objectUrl);
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(function(blob) {
+            if (!blob) return reject(new Error("Gagal memproses gambar"));
+            resolve(new File([blob], "scan.jpg", { type: "image/jpeg" }));
+          }, "image/jpeg", 0.92);
+        };
+        img.onerror = function() {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("File gambar tidak valid"));
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    async function scanFromImageFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const readerDiv = document.getElementById("reader");
+      readerDiv.innerHTML = '<i class="fas fa-spinner fa-spin text-3xl mb-2 text-emerald-400"></i><span>Membaca barcode dari foto...</span>';
+
+      try {
+        if (isCameraRunning && html5QrcodeScanner) {
+          await html5QrcodeScanner.stop();
+          html5QrcodeScanner.clear();
+          updateCameraUI(false);
+        }
+
+        const formats = getScannerFormats();
+        const fileScanner = formats
+          ? new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false })
+          : new Html5Qrcode("reader", false);
+
+        let decodedText = "";
+        try {
+          // Percobaan 1: Resolusi optimal 1280px
+          const resizedFile = await resizeImageForScan(file, 1280);
+          decodedText = await fileScanner.scanFile(resizedFile, true);
+        } catch (e1) {
+          // Percobaan 2: File asli tanpa resize
+          decodedText = await fileScanner.scanFile(file, true);
+        }
+
+        processBarcode(decodedText, false);
+      } catch (err) {
+        alert("Barcode tidak terbaca. Pastikan garis barcode horizontal penuh di tengah foto, terang, dan fokus.");
+        readerDiv.innerHTML = '<i class="fas fa-qrcode text-3xl mb-2 text-slate-600"></i><span>Klik "Jepret Kamera HP" untuk mencoba foto ulang barcode</span>';
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    function exportReportToExcel() {
+      if (scanHistory.length === 0) return alert("Belum ada data scan untuk di-download!");
+
+      const wb = XLSX.utils.book_new();
+      const detailRows = scanHistory.map(function(item) {
+        return {
+          Waktu: item.waktu,
+          Kode_6_Digit: item.kode6,
+          Nama_Finish_Goods: item.nama,
+          Full_Barcode: item.fullBarcode,
+          Qty: item.qty,
+          Status: item.isValid ? "TERDAFTAR" : "TIDAK TERDAFTAR"
+        };
+      });
+      const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+      XLSX.utils.book_append_sheet(wb, wsDetail, "Log_Detail_Scan");
+
+      const summaryMap = {};
+      scanHistory.forEach(function(item) {
+        if (!item.isValid) return;
+        if (!summaryMap[item.kode6]) {
+          summaryMap[item.kode6] = { Kode_6_Digit: item.kode6, Nama_Finish_Goods: item.nama, Frekuensi_Scan: 0, Total_Qty: 0 };
+        }
+        summaryMap[item.kode6].Frekuensi_Scan += 1;
+        summaryMap[item.kode6].Total_Qty += item.qty;
+      });
+      const wsSummary = XLSX.utils.json_to_sheet(Object.values(summaryMap));
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan_Total");
+
+      XLSX.writeFile(wb, "Laporan_Scan_FG_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+    }
+
+    window.onload = function() {
+      if (location.protocol === "content:" || location.protocol === "file:") {
+        document.getElementById("local-mode-banner").classList.remove("hidden");
+      }
+      autoLoadFromGitHubDir();
+    };
+  </script>
+</body>
+</html>
